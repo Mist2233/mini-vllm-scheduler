@@ -1,7 +1,7 @@
 #include "scheduler.h"
 #include <iostream>
 #include "request.h"
-#include "config.h"
+#include <format>
 
 bool Scheduler::add_request(const Request& req) {
     if (waiting_reqs_.size() >= capacity_) {
@@ -37,6 +37,14 @@ void Scheduler::schedule() {
     // step 3: do the decode for every requests in the running list.
     for (auto& req : running_reqs_) {
         req.num_generated_++;
+        if (req.missing_block_num() > 0) {
+            if (bm_.allocate_request_block(req)) {
+                // case 1: allocation succeeded.
+            } else {
+                // case 2: allocation failed. TODO: do the preemption.
+                std::cout << std::format("Allocation Fails for req#{}", req.id_) << std::endl;
+            }
+        }
     }
 
     // step1: scan the running list to remove the already complete requests and free the corresponding blocks.
