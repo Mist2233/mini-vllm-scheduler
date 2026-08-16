@@ -1,0 +1,67 @@
+#include<block_manager.h>
+#include<iostream>
+#include "config.h"
+
+
+int BlockManager::allocate() {
+    for (int i = 0; i < total_block_num_; i++) {
+        if (block_frees_[i]) {
+            block_frees_[i] = false;
+            free_block_num_--;
+            return i;
+        }
+    }
+
+    // no free blocks, return -1;
+    std::cout << "No free blocks." << std::endl;
+    return -1;
+}
+
+void BlockManager::free(int block_id) {
+    if (block_id < 0 || block_id >= total_block_num_) {
+        std::cout << "Invalid block id." << std::endl;
+        return;
+    }
+
+    if (block_frees_[block_id]) {
+        std::cout << "This block is already free." << std::endl;
+        return;
+    }
+
+    block_frees_[block_id] = true;
+    free_block_num_++;
+}
+
+int BlockManager::free_block_num() const {
+    return free_block_num_;
+}
+
+void BlockManager::free_request_block(const Request& req) {
+    // free all the blocks in req.block_table_.
+    for (auto block_id: req.block_table_) {
+        free(block_id);
+    }
+}
+
+bool BlockManager::allocate_request_block(Request& req) {
+    int cnt = 0;
+    int target = req.num_blocks_needed(TOKENS_PER_BLOCK);
+
+    std::vector<int> block_table;
+    for (int i = 0; i < total_block_num_; i++) {
+        if (cnt == target) {
+            for (auto idx: block_table) {
+                block_frees_[idx] = false;
+            }
+            free_block_num_ -= target;
+            req.block_table_ = block_table;
+            return true;
+        }
+        
+        if (block_frees_[i]) {
+            block_table.push_back(i);
+        }
+    }
+
+    return false;
+}
