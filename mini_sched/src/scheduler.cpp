@@ -82,8 +82,12 @@ void Scheduler::schedule() {
             it = waiting_reqs_.erase(it);
         } else {
             // do preemption for the newly-arrived request.
+            bool can_allocated = true;
             while (!bm_.allocate_request_block(*it)) {
-                if (running_reqs_.empty()) break;
+                if (running_reqs_.empty()) {
+                    can_allocated = false;
+                    break;
+                }
 
                 const auto& to_be_evicted = pick_evict();
                 Request target_request = *to_be_evicted;
@@ -93,7 +97,13 @@ void Scheduler::schedule() {
                 running_reqs_.erase(to_be_evicted);
             }
             
-            it++;
+            if (can_allocated) {
+                it->state_ = RequestState::RUNNING;
+                running_reqs_.push_back(*it);
+                it = waiting_reqs_.erase(it);
+            } else {
+                it++;
+            }
         }
     }
 
