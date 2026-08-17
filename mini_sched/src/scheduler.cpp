@@ -57,6 +57,8 @@ void Scheduler::schedule() {
                 swapped_reqs_.push_back(*it);
                 it = running_reqs_.erase(it);
             }
+        } else {
+            it++;
         }
     }
 
