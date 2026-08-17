@@ -1,9 +1,7 @@
-#include <block_manager.h>
-
+#include "block_manager.h"
 #include <iostream>
 #include <iterator>
-
-#include "config.h"
+#include <vector>
 
 int BlockManager::allocate() {
     for (int i = 0; i < total_block_num_; i++) {
@@ -36,11 +34,12 @@ void BlockManager::free(int block_id) {
 
 int BlockManager::free_block_num() const { return free_block_num_; }
 
-void BlockManager::free_request_block(const Request& req) {
+void BlockManager::free_request_block(Request& req) {
     // free all the blocks in req.block_table_.
     for (auto block_id : req.block_table_) {
         free(block_id);
     }
+    req.block_table_ = std::vector<int>();
 }
 
 bool BlockManager::allocate_request_block(Request& req) {

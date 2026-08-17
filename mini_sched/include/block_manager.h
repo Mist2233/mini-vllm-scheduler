@@ -20,7 +20,7 @@ public:
     int free_block_num() const;
     
     // free all blocks occupied by a request.
-    void free_request_block(const Request& req);
+    void free_request_block(Request& req);
 
     // constructor;
     BlockManager(int n): total_block_num_(n), free_block_num_(n), block_frees_(n, true) {}

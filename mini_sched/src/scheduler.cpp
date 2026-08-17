@@ -1,25 +1,29 @@
 #include "scheduler.h"
+#include <format>
 #include <iostream>
 #include "request.h"
-#include <format>
 
 bool Scheduler::add_request(const Request& req) {
     if (waiting_reqs_.size() >= capacity_) {
         return false;
     }
-    
+
     waiting_reqs_.push_back(req);
     return true;
 }
 
-int Scheduler::waiting_size() const {
-    return waiting_reqs_.size();
+auto Scheduler::pick_evict() const { return running_reqs_.begin(); }
+
+int Scheduler::total_request_num() const {
+    return waiting_reqs_.size() + running_reqs_.size() + swapped_reqs_.size();
 }
 
-void Scheduler::print_waiting_and_running() const {
+int Scheduler::waiting_size() const { return waiting_reqs_.size(); }
+
+void Scheduler::print_all_requests() const {
     std::cout << "waiting list is: [";
-    
-    for (const auto& req: waiting_reqs_) {
+
+    for (const auto& req : waiting_reqs_) {
         std::cout << req << ", ";
     }
     std::cout << "]" << std::endl;
@@ -30,25 +34,35 @@ void Scheduler::print_waiting_and_running() const {
         std::cout << req << ", ";
     }
     std::cout << "]" << std::endl;
+
+    std::cout <<"swapped list is: [";
+
+    for (const auto& req: swapped_reqs_) {
+        std::cout << req << ", ";
+    }
+    std::cout << "]" << std::endl;
 }
 
-
 void Scheduler::schedule() {
-    // step 3: do the decode for every requests in the running list.
-    for (auto& req : running_reqs_) {
-        req.num_generated_++;
-        if (req.missing_block_num() > 0) {
-            if (bm_.allocate_request_block(req)) {
-                // case 1: allocation succeeded.
+    // step 1: do the decode for every requests in the running list.
+    for (auto it = running_reqs_.begin(); it != running_reqs_.end();) {
+        it->num_generated_++;
+        if (it->missing_block_num() > 0) {
+            if (bm_.allocate_request_block(*it)) {
+                // case 1: allocation succeeded. do nothing.
+                it++;
             } else {
-                // case 2: allocation failed. TODO: do the preemption.
-                std::cout << std::format("Allocation Fails for req#{}", req.id_) << std::endl;
+                bm_.free_request_block(*it);
+                it->state_ = RequestState::PENDING;
+                swapped_reqs_.push_back(*it);
+                it = running_reqs_.erase(it);
             }
         }
     }
 
-    // step1: scan the running list to remove the already complete requests and free the corresponding blocks.
-    for (auto it = running_reqs_.begin(); it != running_reqs_.end(); ) {
+    // step 2: scan the running list to remove the already complete requests and
+    // free the corresponding blocks.
+    for (auto it = running_reqs_.begin(); it != running_reqs_.end();) {
         if (it->is_completed()) {
             bm_.free_request_block(*it);
             it = running_reqs_.erase(it);
@@ -57,15 +71,38 @@ void Scheduler::schedule() {
         }
     }
 
-    // step 2: scan the waiting list to move dealable requests into running list.
-    for (auto it = waiting_reqs_.begin(); it != waiting_reqs_.end(); ) {
+    // step 3: scan the waiting list to move dealable requests into running
+    // list.
+    for (auto it = waiting_reqs_.begin(); it != waiting_reqs_.end();) {
         if (bm_.allocate_request_block(*it)) {
             it->state_ = RequestState::RUNNING;
             running_reqs_.push_back(*it);
             it = waiting_reqs_.erase(it);
         } else {
+            // do preemption for the newly-arrived request.
+            while (!bm_.allocate_request_block(*it)) {
+                if (running_reqs_.empty()) break;
+
+                const auto& to_be_evicted = pick_evict();
+                Request target_request = *to_be_evicted;
+                bm_.free_request_block(target_request);
+                target_request.state_ = RequestState::PENDING;
+                swapped_reqs_.push_back(target_request);
+                running_reqs_.erase(to_be_evicted);
+            }
+            
             it++;
         }
     }
 
+    // step 4: scan the swapped list to find the dealable request.
+    for (auto it = swapped_reqs_.begin(); it != swapped_reqs_.end();) {
+        if (bm_.allocate_request_block(*it)) {
+            it->state_ = RequestState::RUNNING;
+            running_reqs_.push_back(*it);
+            it = swapped_reqs_.erase(it);
+        } else {
+            it++;
+        }
+    }
 }
