@@ -13,6 +13,9 @@ int main() {
 
     std::vector<Request> reqs = {req1, req2, req3, req4, req5};
 
+    int max_arrival = 0;
+    for (const auto& r: reqs) max_arrival = std::max(max_arrival, r.arrival_time_);
+
     Scheduler sched(100, 6);
 
     for (int t = 0; t < 60; t++) {
@@ -32,6 +35,10 @@ int main() {
         sched.schedule(t);
         sched.print_all_requests();
         std::cout << "================================" << std::endl;
+
+        if (sched.all_requests_completed() && t >= max_arrival) {
+            break;
+        }
     }
 
     sched.print_summary();

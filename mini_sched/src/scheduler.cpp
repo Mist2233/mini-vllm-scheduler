@@ -74,6 +74,7 @@ void Scheduler::schedule(int time) {
                 it++;
             } else {
                 std::cout << std::format("Log: Req#{} swapped out for self-increment.", it->id_) << std::endl;
+                preemption_cnt_++;
                 bm_.free_request_block(*it);
                 it->state_ = RequestState::PENDING;
                 swapped_reqs_.push_back(*it);
