@@ -29,8 +29,10 @@ int main() {
             std::cout << std::format("[t={}] no arrival, ", t) << std::endl;
         }
 
-        sched.schedule();
+        sched.schedule(t);
         sched.print_all_requests();
         std::cout << "================================" << std::endl;
     }
+
+    sched.print_summary();
 }

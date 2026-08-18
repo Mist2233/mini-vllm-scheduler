@@ -6,16 +6,19 @@
 #include "request.h"
 
 class Scheduler {
-    std::deque<Request>
-        waiting_reqs_;  // requests that are waiting to be scheduled to run.
+    std::deque<Request> waiting_reqs_;  // requests that are waiting to be scheduled to run.
     std::deque<Request> running_reqs_;  // requests that are running.
-    std::deque<Request>
-        swapped_reqs_;  // requests that be preempted from the running list.
+    std::deque<Request> swapped_reqs_;  // requests that be preempted from the running list.
     BlockManager bm_;   // block manager.
     int capacity_;      // max number of all the requests.
-   public:
+    int max_running_size_;
+    int preemption_cnt_;
+    int total_latency_;
+    int request_cnt_;
+    int finished_time_;
+public:
     // constructor.
-    Scheduler(int capacity, int bm_size) : bm_(bm_size), capacity_(capacity) {}
+    Scheduler(int capacity, int bm_size) : bm_(bm_size), capacity_(capacity), max_running_size_(0), preemption_cnt_(0), total_latency_(0), request_cnt_(0) {}
 
     // return the total requests number in the scheduler.
     int total_request_num() const;
@@ -34,6 +37,12 @@ class Scheduler {
     // print the waiting list and the running list.
     void print_all_requests() const;
 
+    // print the summary of all the finished requests;
+    void print_summary() const;
+
+    // return if all requests is completed.
+    bool all_requests_completed() const;
+
     // do the main process of the schedule.
-    void schedule();
+    void schedule(int time);
 };

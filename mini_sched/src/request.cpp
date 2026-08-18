@@ -1,5 +1,4 @@
 #include "request.h"
-#include "config.h"
 #include <format>
 
 int Request::total_tokens() const {

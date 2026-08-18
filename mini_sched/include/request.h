@@ -7,6 +7,7 @@ enum class RequestState { PENDING, RUNNING, DONE };
 struct Request {
     int id_;
     int arrival_time_;   // 到达时间
+    int completion_time_;  // 完成时间
     int prompt_tokens_;  // prompt 的 token 数量
     int max_tokens_;     // 最多总共需要多少个 token
     int num_generated_;  // 已经生成了多少个 token

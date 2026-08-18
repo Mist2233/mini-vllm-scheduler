@@ -9,6 +9,7 @@ bool Scheduler::add_request(const Request& req) {
     }
 
     waiting_reqs_.push_back(req);
+    request_cnt_++;
     return true;
 }
 
@@ -43,7 +44,27 @@ void Scheduler::print_all_requests() const {
     std::cout << "]" << std::endl;
 }
 
-void Scheduler::schedule() {
+bool Scheduler::all_requests_completed() const {
+    return (waiting_reqs_.empty() && running_reqs_.empty() && swapped_reqs_.empty());
+}
+
+void Scheduler::print_summary() const {
+    std::cout << std::format(
+        "======== Summary =======\nTotal requests: {}\nAvg latency: {}\nMax batch size: {}\nPreemptions: {}\n All requests compelted: {}\n", 
+        request_cnt_,
+        (double)total_latency_/request_cnt_,
+        max_running_size_,
+        preemption_cnt_,
+        all_requests_completed()
+    ) << std::endl;
+}
+
+void Scheduler::schedule(int time) {
+    if (all_requests_completed()) {
+        finished_time_ = time;
+        return;
+    }
+
     // step 1: do the decode for every requests in the running list.
     for (auto it = running_reqs_.begin(); it != running_reqs_.end();) {
         it->num_generated_++;
@@ -67,6 +88,8 @@ void Scheduler::schedule() {
     // free the corresponding blocks.
     for (auto it = running_reqs_.begin(); it != running_reqs_.end();) {
         if (it->is_completed()) {
+            it->completion_time_ = time;
+            total_latency_ += (it->completion_time_ - it->arrival_time_);
             bm_.free_request_block(*it);
             it = running_reqs_.erase(it);
         } else {
@@ -93,6 +116,7 @@ void Scheduler::schedule() {
 
                 const auto& to_be_evicted = pick_evict();
                 std::cout << std::format("Log: Req#{} swapped out for other requests.", to_be_evicted->id_) << std::endl;
+                preemption_cnt_++;
                 Request target_request = *to_be_evicted;
                 bm_.free_request_block(target_request);
                 target_request.state_ = RequestState::PENDING;
@@ -122,4 +146,7 @@ void Scheduler::schedule() {
             it++;
         }
     }
+
+    // step 5: update the max_running_size_.
+    max_running_size_ = std::max(max_running_size_, (int)running_reqs_.size());
 }
