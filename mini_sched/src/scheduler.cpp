@@ -50,9 +50,9 @@ bool Scheduler::all_requests_completed() const {
 
 void Scheduler::print_summary() const {
     std::cout << std::format(
-        "======== Summary =======\nTotal requests: {}\nAvg latency: {}\nMax batch size: {}\nPreemptions: {}\n All requests compelted: {}\n", 
+        "======== Summary =======\nTotal requests: {}\nAvg latency: {}\nMax batch size: {}\nPreemptions: {}\nAll requests compelted: {}\n", 
         request_cnt_,
-        (double)total_latency_/request_cnt_,
+        (double)total_latency_/finished_req_cnt_,
         max_running_size_,
         preemption_cnt_,
         all_requests_completed()
@@ -89,6 +89,7 @@ void Scheduler::schedule(int time) {
     for (auto it = running_reqs_.begin(); it != running_reqs_.end();) {
         if (it->is_completed()) {
             it->completion_time_ = time;
+            finished_req_cnt_++;
             total_latency_ += (it->completion_time_ - it->arrival_time_);
             bm_.free_request_block(*it);
             it = running_reqs_.erase(it);

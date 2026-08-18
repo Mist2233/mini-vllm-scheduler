@@ -16,9 +16,10 @@ class Scheduler {
     int total_latency_;
     int request_cnt_;
     int finished_time_;
+    int finished_req_cnt_;
 public:
     // constructor.
-    Scheduler(int capacity, int bm_size) : bm_(bm_size), capacity_(capacity), max_running_size_(0), preemption_cnt_(0), total_latency_(0), request_cnt_(0) {}
+    Scheduler(int capacity, int bm_size) : bm_(bm_size), capacity_(capacity), max_running_size_(0), preemption_cnt_(0), total_latency_(0), request_cnt_(0), finished_req_cnt_(0) {}
 
     // return the total requests number in the scheduler.
     int total_request_num() const;
