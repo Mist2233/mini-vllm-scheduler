@@ -1,45 +1,55 @@
+#include <algorithm>
 #include <format>
 #include <iostream>
+#include <vector>
 
 #include "request.h"
 #include "scheduler.h"
 
-int main() {
-    Request req1(1, 0, 10, 15);
-    Request req2(2, 2, 21, 50);
-    Request req3(3, 3, 10, 30);
-    Request req4(4, 5, 21, 50);
-    Request req5(5, 8, 10, 30);
+// 生成 20 个同时到达的请求（arrival_time 全为 0）。
+// prompt 长度故意打乱顺序（长请求在前、短请求在后），
+// 这样 FCFS 和 SJF 才有"选择分歧"——否则策略没得选，结果会一样。
+std::vector<Request> gen_requests() {
+    std::vector<Request> reqs;
+    int prompts[] = {100, 95, 90, 85, 80, 70, 60, 50, 45, 40,
+                     35,  30, 25, 20, 18, 15, 12, 10, 8,  5};
+    for (int i = 0; i < 20; i++) {
+        reqs.emplace_back(i + 1, 0, prompts[i], prompts[i] * 3);
+    }
+    return reqs;
+}
 
-    std::vector<Request> reqs = {req1, req2, req3, req4, req5};
+void run_once(Policy policy, int bm_size, const std::vector<Request>& reqs) {
+    std::cout << std::format("\n========== Running with policy {} ==========\n",
+                             (policy == Policy::FCFS ? "FCFS" : "SJF"))
+              << std::endl;
+
+    Scheduler sched(100, bm_size, policy);
 
     int max_arrival = 0;
-    for (const auto& r: reqs) max_arrival = std::max(max_arrival, r.arrival_time_);
+    for (const auto& r : reqs) {
+        max_arrival = std::max(max_arrival, r.arrival_time_);
+    }
 
-    Scheduler sched(100, 6);
-
-    for (int t = 0; t < 60; t++) {
-        bool is_arrived = false;
+    for (int t = 0; t < 2000; t++) {
         for (const auto& req : reqs) {
             if (req.arrival_time_ == t) {
-                std::cout << std::format("[t={}] Req#{} arrived, ", t, req.id_) << std::endl;
                 sched.add_request(req);
-                is_arrived = true;
             }
         }
-
-        if (!is_arrived) {
-            std::cout << std::format("[t={}] no arrival, ", t) << std::endl;
-        }
-
         sched.schedule(t);
-        sched.print_all_requests();
-        std::cout << "================================" << std::endl;
-
         if (sched.all_requests_completed() && t >= max_arrival) {
             break;
         }
     }
 
     sched.print_summary();
+}
+
+int main() {
+    auto reqs = gen_requests();
+    constexpr int BM_SIZE = 30;  // 30 个 block：让显存紧张但又不至于饿死
+
+    run_once(Policy::FCFS, BM_SIZE, reqs);
+    run_once(Policy::SJF, BM_SIZE, reqs);
 }

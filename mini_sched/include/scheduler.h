@@ -5,7 +5,11 @@
 #include "block_manager.h"
 #include "request.h"
 
+enum class Policy {FCFS, SJF};
+
 class Scheduler {
+    using ReqIter = std::deque<Request>::iterator;
+
     std::deque<Request> waiting_reqs_;  // requests that are waiting to be scheduled to run.
     std::deque<Request> running_reqs_;  // requests that are running.
     std::deque<Request> swapped_reqs_;  // requests that be preempted from the running list.
@@ -17,9 +21,10 @@ class Scheduler {
     int request_cnt_;
     int finished_time_;
     int finished_req_cnt_;
+    Policy policy_;
 public:
     // constructor.
-    Scheduler(int capacity, int bm_size) : bm_(bm_size), capacity_(capacity), max_running_size_(0), preemption_cnt_(0), total_latency_(0), request_cnt_(0), finished_req_cnt_(0) {}
+    Scheduler(int capacity, int bm_size, Policy policy) : bm_(bm_size), capacity_(capacity), max_running_size_(0), preemption_cnt_(0), total_latency_(0), request_cnt_(0), finished_req_cnt_(0), policy_(policy) {}
 
     // return the total requests number in the scheduler.
     int total_request_num() const;
@@ -31,6 +36,12 @@ public:
     // pick the earliest request in the running list(i.e., the front of running
     // list) for eviction.
     auto pick_evict() const;
+
+    // pick the next request in waiting list to move into the running list.
+    // there are two policies to choose.
+    ReqIter pick_next();
+    ReqIter pick_next_fcfs();
+    ReqIter pick_next_sjf();
 
     // return the size of waiting list.
     int waiting_size() const;

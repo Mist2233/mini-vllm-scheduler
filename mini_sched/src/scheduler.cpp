@@ -15,6 +15,34 @@ bool Scheduler::add_request(const Request& req) {
 
 auto Scheduler::pick_evict() const { return running_reqs_.begin(); }
 
+Scheduler::ReqIter Scheduler::pick_next() {
+    switch (policy_)
+    {
+    case Policy::SJF:
+        return pick_next_sjf();
+    case Policy::FCFS:
+        return pick_next_fcfs();
+    }
+
+    return pick_next_fcfs();
+}
+
+Scheduler::ReqIter Scheduler::pick_next_fcfs() {
+    return waiting_reqs_.begin();
+}
+
+Scheduler::ReqIter Scheduler::pick_next_sjf() {
+    auto best = waiting_reqs_.begin();
+
+    for (auto it = waiting_reqs_.begin(); it != waiting_reqs_.end(); it++) {
+        if (it->prompt_tokens_ < best->prompt_tokens_) {
+            best = it;
+        }
+    }
+
+    return best;
+}
+
 int Scheduler::total_request_num() const {
     return waiting_reqs_.size() + running_reqs_.size() + swapped_reqs_.size();
 }
@@ -101,23 +129,31 @@ void Scheduler::schedule(int time) {
 
     // step 3: scan the waiting list to move dealable requests into running
     // list.
-    for (auto it = waiting_reqs_.begin(); it != waiting_reqs_.end();) {
+    while (true) {
+        auto it = pick_next();
+        if (it == waiting_reqs_.end()) break;
+
         if (bm_.allocate_request_block(*it)) {
+            std::cout << std::format("Log: Req#{} get into the running list from the waiting list without preemption.", it->id_) << std::endl;
             it->state_ = RequestState::RUNNING;
             running_reqs_.push_back(*it);
-            it = waiting_reqs_.erase(it);
+            waiting_reqs_.erase(it);
         } else {
             // do preemption for the newly-arrived request.
             bool can_allocated = true;
             while (!bm_.allocate_request_block(*it)) {
                 if (running_reqs_.empty()) {
-                    std::cout << "Failure: no more block for this preemption." << std::endl;
+                    std::cout << "Failure: no more block for this preemption."
+                              << std::endl;
                     can_allocated = false;
                     break;
                 }
 
                 const auto& to_be_evicted = pick_evict();
-                std::cout << std::format("Log: Req#{} swapped out for other requests.", to_be_evicted->id_) << std::endl;
+                std::cout << std::format(
+                                 "Log: Req#{} swapped out for other requests.",
+                                 to_be_evicted->id_)
+                          << std::endl;
                 preemption_cnt_++;
                 Request target_request = *to_be_evicted;
                 bm_.free_request_block(target_request);
@@ -125,14 +161,18 @@ void Scheduler::schedule(int time) {
                 swapped_reqs_.push_back(target_request);
                 running_reqs_.erase(to_be_evicted);
             }
-            
+
             if (can_allocated) {
-                std::cout << std::format("Log: Req#{} get into the running list from the waiting list", it->id_) << std::endl;
+                std::cout << std::format(
+                                 "Log: Req#{} get into the running list from "
+                                 "the waiting list",
+                                 it->id_)
+                          << std::endl;
                 it->state_ = RequestState::RUNNING;
                 running_reqs_.push_back(*it);
-                it = waiting_reqs_.erase(it);
+                waiting_reqs_.erase(it);
             } else {
-                it++;
+                break;
             }
         }
     }
