@@ -52,6 +52,7 @@ void Scheduler::schedule() {
                 // case 1: allocation succeeded. do nothing.
                 it++;
             } else {
+                std::cout << std::format("Log: Req#{} swapped out for self-increment.", it->id_) << std::endl;
                 bm_.free_request_block(*it);
                 it->state_ = RequestState::PENDING;
                 swapped_reqs_.push_back(*it);
@@ -85,11 +86,13 @@ void Scheduler::schedule() {
             bool can_allocated = true;
             while (!bm_.allocate_request_block(*it)) {
                 if (running_reqs_.empty()) {
+                    std::cout << "Failure: no more block for this preemption." << std::endl;
                     can_allocated = false;
                     break;
                 }
 
                 const auto& to_be_evicted = pick_evict();
+                std::cout << std::format("Log: Req#{} swapped out for other requests.", to_be_evicted->id_) << std::endl;
                 Request target_request = *to_be_evicted;
                 bm_.free_request_block(target_request);
                 target_request.state_ = RequestState::PENDING;
@@ -98,6 +101,7 @@ void Scheduler::schedule() {
             }
             
             if (can_allocated) {
+                std::cout << std::format("Log: Req#{} get into the running list from the waiting list", it->id_) << std::endl;
                 it->state_ = RequestState::RUNNING;
                 running_reqs_.push_back(*it);
                 it = waiting_reqs_.erase(it);
@@ -110,6 +114,7 @@ void Scheduler::schedule() {
     // step 4: scan the swapped list to find the dealable request.
     for (auto it = swapped_reqs_.begin(); it != swapped_reqs_.end();) {
         if (bm_.allocate_request_block(*it)) {
+            std::cout << std::format("Log: Req#{} get back to running list from the swapped list.", it->id_) << std::endl;
             it->state_ = RequestState::RUNNING;
             running_reqs_.push_back(*it);
             it = swapped_reqs_.erase(it);
